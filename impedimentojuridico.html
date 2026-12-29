@@ -273,6 +273,10 @@
   .farol-top .fr{margin-top:10px;font-size:12.5px;font-weight:600}
   .fator{padding:11px 0;gap:10px;border-color:#EDF0F5}.fator>div{flex:1;min-width:0}.fator b{display:block;min-width:0;font-weight:600}.fator .fv{font-size:12px}
   .fator .fp{min-width:34px;height:26px;border-radius:8px;display:grid;place-items:center;background:var(--navy);color:#fff;font-size:12.5px}.fator.off .fp{background:#F1F3F8;color:var(--textMuted)}.fator.off b{font-weight:500}
+  .obs-tag{display:inline-flex;align-items:center;gap:4px;margin-top:3px;font-size:10.5px;font-weight:600;color:var(--blue);background:var(--blueLight);border-radius:6px;padding:2px 7px;white-space:nowrap}.obs-tag svg{width:11px;height:11px;flex-shrink:0}
+  .obs{margin-top:14px;border:1px dashed #C3CCE6;background:#F8F9FE;border-radius:12px;padding:13px 14px}
+  .obs-h{display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:700;color:var(--textSec);margin-bottom:9px}.obs-h span{font-weight:500;color:var(--textMuted)}
+  .obs-i{display:flex;gap:10px;align-items:flex-start;font-size:12.5px}.obs-i svg{width:16px;height:16px;color:var(--blue);flex-shrink:0;margin-top:1px}.obs-i b{display:block;font-weight:600}.obs-i small{font-size:11.5px;color:var(--textMuted)}
   /* detalhe */
   .det{display:grid;grid-template-columns:minmax(0,1fr) 348px;gap:16px;align-items:start}
   .det-side{position:sticky;top:92px}
@@ -371,6 +375,7 @@ const FIELDS=[
  {k:'dec.eventoEncerra',l:'Evento que encerra o impedimento',t:'select',o:OPT.eventoEncerra,full:true},
  {k:'multa',l:'Multa na decisão',t:'select',o:OPT.multa},
  {k:'multaDet',l:'Detalhe da multa',t:'text'},
+ {k:'agencia',l:'Reintegrado de agência fechada',t:'select',o:['Sim','Não identificado']},
  {sec:'Resultado'},
  {k:'recIA',l:'Recomendação da IA',t:'textarea',full:true},
 ];
@@ -490,8 +495,10 @@ DB.push({ cpf:"136.542.879-64", nome:"Paulo Henrique Dias", origem:"reativa", da
 const FAROL={multa:5,praca:3,qtd:2,corte:5};
 const PRACA_CRITICA=["RJ","PE","RO","BA","CE","PB"];
 const UF_TRT={1:"RJ",2:"SP",3:"MG",4:"RS",5:"BA",6:"PE",7:"CE",9:"PR",13:"PB",14:"RO",15:"SP"};
+/* observação: não entra na soma do farol */
+const AGENCIA=["0007742-19.2025.5.06.0033","0001234-56.2023.5.02.0011"];
 const MULTAS={"0007788-12.2024.5.15.0032":"Diária de R$ 1.000,00 por descumprimento","0005630-41.2024.5.09.0021":"Diária de R$ 500,00","0005114-88.2024.5.15.0021":"Diária de R$ 1.000,00 em caso de nova dispensa","0006233-51.2024.5.03.0033":"Diária de R$ 2.000,00"};
-DB.forEach(p=>p.processos.forEach(x=>{ x.multa=x.resultado?(MULTAS[x.cnj]?"Sim":"Não"):""; x.multaDet=MULTAS[x.cnj]||""; }));
+DB.forEach(p=>p.processos.forEach(x=>{ x.multa=x.resultado?(MULTAS[x.cnj]?"Sim":"Não"):""; x.multaDet=MULTAS[x.cnj]||""; x.agencia=x.resultado?(AGENCIA.includes(x.cnj)?"Sim":"Não identificado"):""; }));
 function ufProc(x){ const m=(x.cnj||"").match(/\.5\.(\d{2})\./); return m?(UF_TRT[+m[1]]||""):""; }
 function isLib(r){ return r==="Liberado"||r==="Liberado com ressalvas"; }
 function resultadoIA(p){ if(!p.processos.length||p.processos.some(x=>!x.resultado)) return null;
@@ -508,6 +515,9 @@ function rotaDireta(p){ const f=farol(p); return p.origem!=="proativa"&&!!f&&f.c
 function semaforo(cor,big){ const l=(k,c)=>`<i class="${k}${cor===c?" on":""}"></i>`; return `<span class="sem${big?" big":""}${cor?"":" off"}" role="img" aria-label="${cor?`Farol ${cor.toLowerCase()}`:"Farol ainda não calculado"}">${l("r","Vermelho")}${l("a","Amarelo")}${l("v","Verde")}</span>`; }
 function farolBadge(p){ const f=farol(p); return `<span class="farol-cell">${semaforo(f&&f.cor)}<span>${f?`<b>${f.cor}</b><span>${f.pts} ${f.pts===1?"ponto":"pontos"}</span>`:`<span>A calcular</span>`}</span></span>`; }
 function tipoCurto(t){ return t.replace("Reintegração c/ estabilidade — ","Reintegração · "); }
+const agSVG='<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M3 21h18M5 21V8l7-4 7 4v13M9 21v-6h6v6"/></svg>';
+function procsAgencia(p){ return p.processos.filter(x=>x.agencia==="Sim"); }
+function obsCard(p){ const a=procsAgencia(p); return a.length?`<div class="obs"><div class="obs-h">Observação<span>não soma pontos</span></div><div class="obs-i">${agSVG}<div><b>Reintegrado de agência fechada</b><small>${a.map(x=>x.cnj).join(", ")}</small></div></div></div>`:""; }
 function iniciais(n){ const w=n.split(" ").filter(x=>x.length>2); return ((w[0]||"?")[0]+(w.length>1?w[w.length-1][0]:"")).toUpperCase(); }
 function etapas(p){ const pro=p.origem==="proativa"; const e=[pro?"Monitoramento":"Solicitação",...(pro?[]:["Captura"]),"Análise da IA","Jurídico","RH","Finalizada"];
   const at={"Aberta":"Captura","Pendência de captura":"Captura","Em análise":"Análise da IA","Aguardando aval":"Jurídico","Aguardando RH":"RH","Finalizada":"Finalizada"}[p.situacao]; const ix=e.indexOf(at);
@@ -603,7 +613,7 @@ function renderFila(){
     const cnjCell=multi?`<span class="nproc" onclick="event.stopPropagation();toggleFilaRow('${p.cpf}')"><span class="chev" id="chev-${p.cpf}">${chevSVG}</span>${p.processos.length} processos</span>`:(p.processos[0].cnj==="—"?'<span class="tag">Sob sigilo</span>':`<span class="cnj">${p.processos[0].cnj}</span>`);
     const lim=p.aval&&p.aval.resultado==="Impedido"?dataLimite(p):"";
     const resCell=p.aval?`${resultadoBadge(p.aval.resultado)}<span class="res-sub">${fmtDate(p.aval.data)}${lim?` · até ${fmtDate(lim)}`:""}</span>`:(perfil==="Jurídico"&&resultadoIA(p))?`<span class="ia-prev"><i>IA</i>${resultadoIA(p)}</span>`:'<span style="color:var(--textMuted)">—</span>';
-    html+=`<tr class="mother" onclick="renderDetalhe('${p.cpf}')"><td class="l"><div class="pes"><span class="av">${iniciais(p.nome)}</span><div><div class="nm">${p.nome}</div><div class="cp">${p.cpf}</div></div></div></td><td>${cnjCell}</td><td>${origemBadge(p.origem)}</td><td class="mono">${dataAberturaFmt(p)}</td><td>${situacaoBadge(p.situacao)}${["Pendência de captura","Aguardando aval"].includes(p.situacao)?`<span class="res-sub">com ${responsavelAtual(p)}</span>`:""}</td><td>${farolBadge(p)}</td><td>${resCell}</td>
+    html+=`<tr class="mother" onclick="renderDetalhe('${p.cpf}')"><td class="l"><div class="pes"><span class="av">${iniciais(p.nome)}</span><div><div class="nm">${p.nome}</div><div class="cp">${p.cpf}</div>${procsAgencia(p).length?`<span class="obs-tag" title="Observação, não altera o farol">${agSVG}Agência fechada</span>`:""}</div></div></td><td>${cnjCell}</td><td>${origemBadge(p.origem)}</td><td class="mono">${dataAberturaFmt(p)}</td><td>${situacaoBadge(p.situacao)}${["Pendência de captura","Aguardando aval"].includes(p.situacao)?`<span class="res-sub">com ${responsavelAtual(p)}</span>`:""}</td><td>${farolBadge(p)}</td><td>${resCell}</td>
       <td><button class="abrir" onclick="event.stopPropagation();renderDetalhe('${p.cpf}')" title="Abrir" aria-label="Abrir ${p.nome}">${chevSVG}</button></td></tr>`;
     if(multi){ html+=`<tr class="subrow hidden" id="sub-${p.cpf}"><td colspan="8"><div class="inner">`;
       p.processos.forEach(x=>{ html+=`<div class="subproc"><span class="cnj">${x.cnj}</span><span class="tag">${tipoCurto(x.tipo)}</span><span class="tag tag-inst">${x.instancia}</span><span style="margin-left:auto">${x.segredo?'<span class="tag">Segredo de justiça</span>':(x.resultado?resultadoBadge(x.resultado):'<span class="tag">Em análise</span>')}</span></div>`; });
@@ -767,7 +777,7 @@ function renderDetalhe(cpf){
   const fr=farol(p);
   const rota=!fr?"":(p.aval&&p.aval.direto?"Seguiu direto ao RH":p.aval?"Double check feito pelo jurídico":rotaDireta(p)?"Em double check do jurídico":fr.cor!=="Verde"?"Exige double check do jurídico":`Exige double check: ${resultadoIA(p)==="Liberado"?"fila proativa":resultadoIA(p).toLowerCase()}`);
   const farolCard=`<div class="card" id="farolCard"><div class="sec-title">Farol de risco</div><div class="farol-top farol-box">${semaforo(fr&&fr.cor,true)}<div>${fr?`<div class="fn">${fr.cor}</div><div class="fp1">${fr.pts} de 10 pontos</div><div class="fr">${rota}</div>`:`<div class="fp1">Disponível após a classificação de todos os processos.</div>`}</div></div>
-    ${fr?fr.f.map(x=>`<div class="fator ${x.on?"":"off"}"><div><b>${x.l}</b><span class="fv">${x.v}</span></div><span class="fp">${x.on?"+"+x.p:"0"}</span></div>`).join(""):""}</div>`;
+    ${fr?fr.f.map(x=>`<div class="fator ${x.on?"":"off"}"><div><b>${x.l}</b><span class="fv">${x.v}</span></div><span class="fp">${x.on?"+"+x.p:"0"}</span></div>`).join(""):""}${obsCard(p)}</div>`;
   let distCard="", escCard="";
   if(p.situacao==="Pendência de captura"){
     if(perfil==="Jurídico"){
@@ -885,7 +895,7 @@ function reanalisar(cpf){
   const p=DB.find(x=>x.cpf===cpf); p.pareceres=p.pareceres||[]; p.pareceres.push({...p.aval,limite:p.aval.resultado==="Impedido"?dataLimite(p):""});
   pushTL(p,"Criação","Reanálise solicitada",p.novidade?`${p.novidade.desc} em ${fmtDate(p.novidade.data)}.`:"Análise com mais de 6 meses.","RH · (você)");
   p.novidade=null; p.aval=null; p.finalizacao=null; p.situacao="Em análise";
-  p.processos.forEach(x=>{ x.resultado=null; x.multa=""; x.recIA="Reanálise em andamento, aguardando nova leitura."; });
+  p.processos.forEach(x=>{ x.resultado=null; x.multa=""; x.agencia=""; x.recIA="Reanálise em andamento, aguardando nova leitura."; });
   toast("Reanálise aberta · parecer anterior mantido no histórico"); setTimeout(()=>renderFila(),800);
 }
 function renderPareceres(p){ const l=[...(p.pareceres||[])]; if(p.aval) l.push({...p.aval,limite:p.aval.resultado==="Impedido"?dataLimite(p):""});
